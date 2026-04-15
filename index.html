@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Batch X Inserter - Planilhas Excel (corrigido)</title>
+
+		<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+
+		<style>
+			:root {
+				--bg: #0f1724;
+				--card: #0b1220;
+				--muted: #94a3b8;
+				--accent: #06b6d4;
+				--white: #e6eef6;
+			}
+			html,
+			body {
+				height: 100%;
+				margin: 0;
+				font-family: Inter, system-ui, Arial;
+				background: linear-gradient(180deg, #071025 0%, #06283a 100%);
+				color: var(--white);
+			}
+			.wrap {
+				max-width: 980px;
+				margin: 28px auto;
+				padding: 24px;
+				background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+				border-radius: 12px;
+				box-shadow: 0 8px 30px rgba(2, 6, 23, 0.6);
+			}
+			h1 {
+				margin: 0 0 12px;
+				font-size: 20px;
+			}
+			p.lead {
+				margin: 0 0 18px;
+				color: var(--muted);
+			}
+			.row {
+				display: flex;
+				gap: 12px;
+				align-items: flex-start;
+				flex-wrap: wrap;
+			}
+			.card {
+				background: var(--card);
+				padding: 14px;
+				border-radius: 8px;
+				flex: 1;
+				min-width: 280px;
+			}
+			label {
+				display: block;
+				font-size: 13px;
+				margin-bottom: 6px;
+				color: var(--muted);
+			}
+			input[type="file"] {
+				color: var(--muted);
+			}
+			input[type="text"],
+			textarea {
+				width: 100%;
+				padding: 8px;
+				border-radius: 6px;
+				border: 1px solid rgba(255, 255, 255, 0.06);
+				background: transparent;
+				color: var(--white);
+			}
+			.sheets-list {
+				max-height: 200px;
+				overflow: auto;
+				padding: 8px;
+				border-radius: 6px;
+				background: rgba(255, 255, 255, 0.02);
+			}
+			.sheet-item {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				padding: 6px 2px;
+			}
+			button {
+				background: var(--accent);
+				border: 0;
+				color: #012027;
+				padding: 10px 14px;
+				border-radius: 8px;
+				font-weight: 600;
+				cursor: pointer;
+			}
+			button.ghost {
+				background: transparent;
+				border: 1px solid rgba(255, 255, 255, 0.05);
+				color: var(--white);
+			}
+			.small {
+				font-size: 13px;
+				padding: 6px 10px;
+				border-radius: 6px;
+			}
+			.info {
+				font-size: 13px;
+				color: var(--muted);
+				margin-top: 8px;
+			}
+			table.preview {
+				width: 100%;
+				border-collapse: collapse;
+				margin-top: 12px;
+			}
+			table.preview th,
+			table.preview td {
+				padding: 6px 8px;
+				border-bottom: 1px dashed rgba(255, 255, 255, 0.03);
+				font-size: 13px;
+				white-space: pre-wrap;
+			}
+			.footer {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				gap: 12px;
+				margin-top: 16px;
+				flex-wrap: wrap;
+			}
+			.badge {
+				background: rgba(255, 255, 255, 0.03);
+				padding: 6px 8px;
+				border-radius: 999px;
+				font-size: 13px;
+				color: var(--muted);
+			}
+			.success {
+				color: #8ef6d0;
+			}
+			.error {
+				color: #ffb4b4;
+			}
+			.muted {
+				color: var(--muted);
+				font-size: 13px;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="wrap">
+			<h1>Auto-X para Excel — Adicionar "X" no começo das células</h1>
+			<p class="lead">
+				Suba uma planilha (.xlsx). Selecione as abas a alterar e informe colunas (letras OU nomes de cabeçalho).
+				Clique em <strong>Apply & Download</strong>.
+			</p>
+
+			<div class="row">
+				<div class="card" style="flex: 1 1 320px">
+					<label for="file">1. Escolher arquivo (.xlsx)</label>
+					<input id="file" type="file" accept=".xlsx,.xls" />
+					<div class="info" id="fileInfo">Nenhum arquivo carregado</div>
+
+					<hr style="margin: 12px 0; border: 0; height: 1px; background: rgba(255, 255, 255, 0.02)" />
+
+					<label>2. Abas encontradas</label>
+					<div class="sheets-list" id="sheetsList">Carregue um arquivo para listar as abas...</div>
+
+					<div style="margin-top: 10px">
+						<label
+							><input type="checkbox" id="firstRowHeader" checked /> Primeira linha = cabeçalho (para usar
+							nomes)</label
+						>
+					</div>
+				</div>
+			</div>
+
+			<div class="row" style="margin-top: 3rem">
+				<div class="card" style="flex: 1 1">
+					<label for="cols">3. Colunas a alterar (letras OU nomes, separados por vírgula)</label>
+					<input id="cols" placeholder="Ex: A,B,C  — ou —  ID,Nome" />
+					<div class="info">
+						Ex.: <em>A,B,C</em> ou <em>ID,Placa</em>. Letras são insensíveis a maiúsculas.
+					</div>
+
+					<div style="margin-top: 12px">
+						<label for="previewSheet">Pré-visualizar aba:</label>
+						<select id="previewSheet" class="small"></select>
+					</div>
+
+					<div id="previewArea" style="margin-top: 12px; max-height: 25rem; overflow: auto"></div>
+
+					<div class="footer">
+						<div>
+							<button id="applyBtn">Apply & Download</button>
+							<button id="clearBtn" class="ghost small">Limpar</button>
+						</div>
+						<div>
+							<span class="badge" id="status">Pronto</span>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div style="margin-top: 18px; color: var(--muted); font-size: 13px">
+				Observação: O processo é feito no navegador — seus dados não são enviados a nenhum servidor.
+			</div>
+		</div>
+
+		<script>
+			const fileInput = document.getElementById("file");
+			const fileInfo = document.getElementById("fileInfo");
+			const sheetsList = document.getElementById("sheetsList");
+			const previewArea = document.getElementById("previewArea");
+			const previewSheet = document.getElementById("previewSheet");
+			const colsInput = document.getElementById("cols");
+			const applyBtn = document.getElementById("applyBtn");
+			const statusBadge = document.getElementById("status");
+			const clearBtn = document.getElementById("clearBtn");
+			const firstRowHeader = document.getElementById("firstRowHeader");
+
+			let workbook = null;
+			let wbFileName = "modified.xlsx";
+
+			function setStatus(text, type = "") {
+				statusBadge.textContent = text;
+				statusBadge.className = "badge " + (type || "");
+			}
+
+			function colLetterToIndex(letter) {
+				letter = letter.toUpperCase().replace(/[^A-Z]/g, "");
+				let idx = 0;
+				for (let i = 0; i < letter.length; i++) {
+					idx = idx * 26 + (letter.charCodeAt(i) - 64);
+				}
+				return idx - 1;
+			}
+
+			function getCellAddress(colIdx, rowIdx) {
+				// colIdx zero-based, rowIdx zero-based -> A1 = (0,0)
+				let col = "",
+					n = colIdx + 1;
+				while (n > 0) {
+					let rem = (n - 1) % 26;
+					col = String.fromCharCode(65 + rem) + col;
+					n = Math.floor((n - 1) / 26);
+				}
+				return col + (rowIdx + 1);
+			}
+
+			fileInput.addEventListener("change", async (e) => {
+				const f = e.target.files[0];
+				if (!f) return;
+				wbFileName = f.name.replace(/\.(xlsx|xls)$/i, "") + "_modified.xlsx";
+				setStatus("Lendo arquivo...");
+				const data = await f.arrayBuffer();
+				try {
+					workbook = XLSX.read(data, { type: "array", cellDates: true });
+					fileInfo.textContent = `Arquivo: ${f.name} — Abas: ${workbook.SheetNames.length}`;
+					renderSheetsList();
+					populatePreviewSelect();
+					setStatus("Arquivo carregado", "success");
+				} catch (err) {
+					console.error(err);
+					setStatus("Erro ao ler arquivo", "error");
+				}
+			});
+
+			function renderSheetsList() {
+				sheetsList.innerHTML = "";
+				workbook.SheetNames.forEach((name, i) => {
+					const div = document.createElement("div");
+					div.className = "sheet-item";
+					const cb = document.createElement("input");
+					cb.type = "checkbox";
+					cb.checked = true; // marcar por padrão
+					cb.dataset.sheet = name;
+					const label = document.createElement("label");
+					label.style.flex = "1";
+					label.textContent = name;
+					div.appendChild(cb);
+					div.appendChild(label);
+					sheetsList.appendChild(div);
+				});
+			}
+
+			function populatePreviewSelect() {
+				previewSheet.innerHTML = "";
+				workbook.SheetNames.forEach((name) => {
+					const opt = document.createElement("option");
+					opt.value = name;
+					opt.textContent = name;
+					previewSheet.appendChild(opt);
+				});
+				previewSheet.addEventListener("change", () => renderPreview(previewSheet.value));
+				if (workbook.SheetNames.length) {
+					previewSheet.value = workbook.SheetNames[0];
+					renderPreview(previewSheet.value);
+				}
+			}
+
+			function findHeaderRowIndex(arr) {
+				// retorna o índice da primeira linha que possui qualquer célula não vazia
+				for (let i = 0; i < arr.length; i++) {
+					const row = arr[i];
+					if (!row) continue;
+					if (row.some((cell) => cell !== null && cell !== undefined && String(cell).trim() !== "")) return i;
+				}
+				return -1;
+			}
+
+			function renderPreview(sheetName) {
+				previewArea.innerHTML = "";
+				const ws = workbook.Sheets[sheetName];
+				if (!ws) return;
+
+				// remove freeze panes to avoid visual confusion (não altera dados)
+				delete ws["!freeze"];
+				delete ws["!pane"];
+
+				// arr = matrix of rows (header:1) so positions match Excel rows
+				const arr = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", blankrows: true });
+				const headerRowIndex = findHeaderRowIndex(arr);
+				const headers = headerRowIndex >= 0 ? arr[headerRowIndex] : arr[0] || [];
+
+				// if nothing found, try fallback using object read (in case sheet is a table)
+				if ((!headers || headers.length === 0) && Object.keys(ws).length) {
+					// try reading as objects
+					const jsonObj = XLSX.utils.sheet_to_json(ws, { defval: "" });
+					if (jsonObj.length) {
+						// take keys of first object
+						const k = Object.keys(jsonObj[0]);
+						if (k.length) {
+							// build a minimal arr with header at index 0
+							arr.unshift(k);
+						}
+					}
+				}
+
+				if (arr.length === 0) {
+					previewArea.textContent = "Aba vazia.";
+					return;
+				}
+
+				// build table using headers and next up to 10 rows after headerRowIndex
+				const table = document.createElement("table");
+				table.className = "preview";
+
+				const thead = document.createElement("thead");
+				const thr = document.createElement("tr");
+				const hdrs = headerRowIndex >= 0 ? arr[headerRowIndex] : arr[0] || [];
+				(hdrs || []).forEach((h) => {
+					const th = document.createElement("th");
+					th.textContent = h || "";
+					thr.appendChild(th);
+				});
+				thead.appendChild(thr);
+				table.appendChild(thead);
+
+				const tbody = document.createElement("tbody");
+				const startRow = Math.max(headerRowIndex >= 0 ? headerRowIndex + 1 : 1, 1);
+				const maxRows = Math.min(10, arr.length - startRow);
+				for (let r = 0; r < maxRows; r++) {
+					const rowIdx = startRow + r;
+					const row = arr[rowIdx] || [];
+					const tr = document.createElement("tr");
+					for (let c = 0; c < (hdrs || []).length; c++) {
+						const td = document.createElement("td");
+						td.textContent = row[c] !== undefined ? row[c] : "";
+						tr.appendChild(td);
+					}
+					tbody.appendChild(tr);
+				}
+				table.appendChild(tbody);
+				previewArea.appendChild(table);
+
+				const info = document.createElement("div");
+				info.className = "muted";
+				info.textContent = `Linhas na aba (incluindo possíveis linhas vazias): ${
+					arr.length
+				}. Cabeçalho detectado na linha: ${headerRowIndex >= 0 ? headerRowIndex + 1 : "1 (fallback)"}`;
+				previewArea.appendChild(info);
+			}
+
+			applyBtn.addEventListener("click", async () => {
+				if (!workbook) {
+					setStatus("Nenhum arquivo carregado", "error");
+					return;
+				}
+				const selectedSheets = Array.from(sheetsList.querySelectorAll("input[type=checkbox]:checked")).map(
+					(input) => input.dataset.sheet
+				);
+				if (!selectedSheets.length) {
+					setStatus("Selecione pelo menos 1 aba", "error");
+					return;
+				}
+				const colsRaw = (colsInput.value || "").trim();
+				if (!colsRaw) {
+					setStatus("Informe colunas (letras ou nomes)", "error");
+					return;
+				}
+
+				setStatus("Processando...");
+				const tokens = colsRaw
+					.split(",")
+					.map((t) => t.trim())
+					.filter(Boolean);
+				const tokenTypes = tokens.map((t) => (/^[A-Za-z]+$/.test(t) ? "letter" : "name"));
+
+				let totalChanged = 0;
+				try {
+					for (const sheetName of selectedSheets) {
+						const ws = workbook.Sheets[sheetName];
+						if (!ws) continue;
+
+						// remove freeze panes so any later write won't reintroduce weird view
+						delete ws["!freeze"];
+						delete ws["!pane"];
+
+						// read arr matrix to preserve row indices
+						const arr = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", blankrows: true });
+						if (!arr || arr.length === 0) continue;
+
+						// find header row index (first non-empty row)
+						const headerRowIndex = findHeaderRowIndex(arr);
+						const headerIdx = headerRowIndex >= 0 ? headerRowIndex : 0;
+						const headers = arr[headerIdx] || [];
+
+						// build colsIdx from tokens (use headers array)
+						const colsIdx = [];
+						for (let i = 0; i < tokens.length; i++) {
+							const tok = tokens[i];
+							const type = tokenTypes[i];
+							if (type === "letter") {
+								const idx = colLetterToIndex(tok);
+								colsIdx.push(idx);
+							} else {
+								// search headers case-insensitive
+								const idx = headers.findIndex(
+									(h) =>
+										String(h || "")
+											.trim()
+											.toLowerCase() === String(tok).trim().toLowerCase()
+								);
+								if (idx !== -1) colsIdx.push(idx);
+								else {
+									// fallback: if token looks like letter, use that
+									if (/^[A-Za-z]+$/.test(tok)) colsIdx.push(colLetterToIndex(tok));
+									else console.warn("Coluna não encontrada por nome:", tok, "na aba", sheetName);
+								}
+							}
+						}
+
+						// start editing rows after headerRowIndex
+						const startR = headerIdx + 1;
+						const numRows = arr.length;
+						for (let r = startR; r < numRows; r++) {
+							for (const cIdx of colsIdx) {
+								if (cIdx < 0) continue;
+								const addr = getCellAddress(cIdx, r); // r is zero-based row index in our scheme
+								const cell = ws[addr];
+								if (!cell) continue;
+								const val = cell.v !== undefined && cell.v !== null ? String(cell.v) : "";
+								if (val === "") continue;
+								if (val.startsWith("X")) continue;
+								cell.v = "X" + val;
+								cell.t = "s";
+								// clear formatted text to force Excel to recompute if necessary
+								if (cell.w) delete cell.w;
+								totalChanged++;
+							}
+						}
+					}
+
+					// write workbook to blob and trigger download
+					const wbout = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+					const blob = new Blob([wbout], { type: "application/octet-stream" });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement("a");
+					a.href = url;
+					a.download = wbFileName;
+					document.body.appendChild(a);
+					a.click();
+					a.remove();
+					URL.revokeObjectURL(url);
+
+					setStatus(`Pronto — ${totalChanged} células atualizadas`, "success");
+				} catch (err) {
+					console.error(err);
+					setStatus("Erro durante o processamento", "error");
+				}
+			});
+
+			clearBtn.addEventListener("click", () => {
+				workbook = null;
+				fileInput.value = "";
+				fileInfo.textContent = "Nenhum arquivo carregado";
+				sheetsList.innerHTML = "Carregue um arquivo para listar as abas...";
+				previewArea.innerHTML = "";
+				previewSheet.innerHTML = "";
+				colsInput.value = "";
+				setStatus("Pronto");
+			});
+		</script>
+	</body>
+</html>
